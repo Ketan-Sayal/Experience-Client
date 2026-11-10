@@ -56,7 +56,7 @@ function App() {
     }else{
       updateLoading();
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
