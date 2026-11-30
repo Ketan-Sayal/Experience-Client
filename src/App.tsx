@@ -9,6 +9,7 @@ import MainSkeleton from "./components/MainSkeleton";
 import { adminLogin, adminLogout } from "./features/adminSlice";
 import { Toaster } from "./components/ui/sonner";
 import { useAppSelector } from "./hooks/useRootState";
+import { startKeepAlive } from "./services/keepAliveService";
 
 
 
@@ -61,6 +62,13 @@ function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [theme]);
+
+  useEffect(() => {
+    const stopKeepAlive = startKeepAlive();
+    return () => {
+      stopKeepAlive();
+    };
+  }, []);
   
 
   return !loading?(
