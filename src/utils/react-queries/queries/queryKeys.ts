@@ -1,8 +1,21 @@
-export enum KEYS{
-    GET_USER_BY_TOKEN = "getUserByToken",
-    GET_EXPERIENCES_BY_LIMIT="getExperiencesByLimit",
-    GET_EXPERIENCE_BY_ID = "getExperienceById",
-    GET_EXPERIENCE_BY_SEARCH_VALUE = "getExperienceBySearchVal",
-    GET_ALL_EXPERIENCES = "getAllExperiences",
-    GET_USER_PURCHASES = "GetUserPurchases"
+export enum KEYS {
+  GET_USER_BY_TOKEN = "getUserByToken",
+  GET_EXPERIENCES_BY_LIMIT = "getExperiencesByLimit",
+  GET_EXPERIENCE_BY_ID = "getExperienceById",
+  GET_EXPERIENCE_ENRICHMENT = "getExperienceEnrichment",
+  GET_MAP_LOCATIONS = "getMapLocations",
+  GET_EXPERIENCE_AVAILABILITY = "getExperienceAvailability",
+  GET_EXPERIENCE_REVIEWS = "getExperienceReviews",
+  GET_RELATED_EXPERIENCES = "getRelatedExperiences",
+  GET_RECOMMENDATIONS = "getRecommendations",
+  GET_EXPERIENCE_BY_SEARCH_VALUE = "getExperienceBySearchVal",
+  GET_ALL_EXPERIENCES = "getAllExperiences",
+  GET_USER_PURCHASES = "GetUserPurchases",
+  GET_USER_DASHBOARD = "getUserDashboard",
+  GET_SAVED_EXPERIENCES = "getSavedExperiences",
+  GET_BOOKING_DETAILS = "getBookingDetails",
+  GET_USER_NOTIFICATIONS = "getUserNotifications",
+  GET_ADMIN_STATS = "getAdminStats",
+  GET_ADMIN_BOOKINGS = "getAdminBookings",
+  GET_ADMIN_USERS = "getAdminUsers",
 }

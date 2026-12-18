@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from "react"
+import { useEffect, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { config } from "./config";
@@ -11,56 +11,81 @@ import { Toaster } from "./components/ui/sonner";
 import { useAppSelector } from "./hooks/useRootState";
 import { startKeepAlive } from "./services/keepAliveService";
 
-
-
 function App() {
-  //const naviagate = useNavigate();
   const dispatch = useAppDispatch();
-  const [loading, setLoading] = useState(true);
-  const theme = useAppSelector((state) => state.theme.theme);
-
-  const updateLoading = useEffectEvent(()=>{
-    setLoading(false);
-  });
-
-  useEffect(()=>{
+  const [loading, setLoading] = useState(() => {
     const token = Cookies.get("auth-booklit-token");
     const adminToken = Cookies.get("admin-auth-booklit-token");
-    
-    if(token && token!=undefined){
-    axios.get(`${config.backendUrl}/api/v1/users/user/data`, {
-            headers:{
-                Authorization:token
-            }
-        }).then((res)=>{
-          const user = res.data.data.user;
-          dispatch(login(user));
-        }).catch((err)=>{
+    return Boolean(
+      (token && token !== "undefined") || (adminToken && adminToken !== "undefined")
+    );
+  });
+  const theme = useAppSelector((state) => state.theme.theme);
+
+  useEffect(() => {
+    let isMounted = true;
+    const token = Cookies.get("auth-booklit-token");
+    const adminToken = Cookies.get("admin-auth-booklit-token");
+
+    if (token && token !== "undefined") {
+      axios
+        .get(`${config.backendUrl}/api/v1/users/user/data`, {
+          headers: { Authorization: `Bearer ${token}` },
+          timeout: 15000,
+        })
+        .then((res) => {
+          if (!isMounted) return;
+          const user = res.data?.data?.user;
+          if (user) {
+            dispatch(login(user));
+          } else {
+            dispatch(logout());
+          }
+        })
+        .catch((err) => {
+          if (!isMounted) return;
+          if (err?.response?.status === 401) {
+            Cookies.remove("auth-booklit-token");
+          }
           dispatch(logout());
-          console.log(err); 
-        }).finally(()=>{
-          setLoading(false);
+        })
+        .finally(() => {
+          if (isMounted) setLoading(false);
         });
-    }else if(adminToken && adminToken!==undefined){
-      axios.get(`${config.backendUrl}/api/v1/admins/get`, {headers:{
-        Authorization: adminToken,
-      }}).then((res)=>{
-        const data = res.data?.data;
-        const admin = data.admin;
-        dispatch(adminLogin(admin));
-      }).catch((err)=>{
-        console.log(err);
-        dispatch(adminLogout());
-      }).finally(()=>{
-        setLoading(false);
-      });
-    }else{
-      updateLoading();
+    } else if (adminToken && adminToken !== "undefined") {
+      axios
+        .get(`${config.backendUrl}/api/v1/admins/get`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+          timeout: 15000,
+        })
+        .then((res) => {
+          if (!isMounted) return;
+          const admin = res.data?.data?.admin;
+          if (admin) {
+            dispatch(adminLogin(admin));
+          } else {
+            dispatch(adminLogout());
+          }
+        })
+        .catch((err) => {
+          if (!isMounted) return;
+          if (err?.response?.status === 401) {
+            Cookies.remove("admin-auth-booklit-token");
+          }
+          dispatch(adminLogout());
+        })
+        .finally(() => {
+          if (isMounted) setLoading(false);
+        });
     }
+
+    return () => {
+      isMounted = false;
+    };
   }, [dispatch]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    document.documentElement.classList.toggle("dark", theme === "dark");
   }, [theme]);
 
   useEffect(() => {
@@ -69,14 +94,15 @@ function App() {
       stopKeepAlive();
     };
   }, []);
-  
 
-  return !loading?(
+  return !loading ? (
     <>
-    <Outlet/>
-    <Toaster />
+      <Outlet />
+      <Toaster />
     </>
-  ):(<MainSkeleton/>)
+  ) : (
+    <MainSkeleton />
+  );
 }
 
-export default App
+export default App;

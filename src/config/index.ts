@@ -1,13 +1,18 @@
-interface IConfig{
-    backendUrl:string;
-    frontendUrl:string;
-    razorPayApiKeyId:string;
-    razorPayApiSecret:string;
+interface IConfig {
+  backendUrl: string;
+  frontendUrl: string;
+  razorPayApiKeyId: string;
 }
 
-export const config:IConfig = {
-    backendUrl: new String(import.meta.env.VITE_BACKEND_URL).toString(),
-    frontendUrl: new String(import.meta.env.VITE_FRONTEND_URL).toString(),
-    razorPayApiKeyId: new String(import.meta.env.VITE_RAZORPAY_KEY_ID).toString(),
-    razorPayApiSecret: new String(import.meta.env.VITE_RAZORPAY_SECRET).toString(),
-}
+const cleanEnv = (value: unknown): string => {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "undefined" || trimmed === "null") return "";
+  return trimmed.replace(/\/+$/, "");
+};
+
+export const config: IConfig = {
+  backendUrl: cleanEnv(import.meta.env.VITE_BACKEND_URL),
+  frontendUrl: cleanEnv(import.meta.env.VITE_FRONTEND_URL),
+  razorPayApiKeyId: cleanEnv(import.meta.env.VITE_RAZORPAY_KEY_ID),
+};

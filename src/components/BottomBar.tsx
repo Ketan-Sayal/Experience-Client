@@ -1,63 +1,52 @@
-import { useState } from "react";
 import ToggleButton from "./ToggleButton";
 import Button from "./Button";
 import { Calendar, Clock, MapPin, Sparkles, CheckCircle, Info } from "lucide-react";
-
-interface IBookingSlot {
-  _id?: string;
-  date: Date;
-  timings: string[];
-}
-
-interface IBookedSlot {
-  _id?: string;
-  date: string;
-  timings: string[];
-  user: string;
-}
-
-interface IOfferCode {
-  _id?: string;
-  code: string;
-  offerPercent: number;
-}
-
-interface IExperience {
-  _id: string;
-  adminId: string;
-  title: string;
-  description: string;
-  place: string;
-  price: number;
-  bookingsData: IBookingSlot[];
-  offerCodesData: IOfferCode[];
-  alreadyBooked: IBookedSlot[];
-  pic: string;
-  createdAt?: string;
-  updatedAt?: string;
-  __v?: number;
-}
+import type { IExperience } from "../features/experienceSlice";
 
 interface IBottomBar {
-  date: Date;
-  setDate: (date: Date) => void;
+  date: string | null;
+  setDate: (date: string | null) => void;
   time: string;
   setTime: (time: string) => void;
   experience?: IExperience | null;
 }
 
-const BottomBar = ({ date, setDate, time, setTime, experience = null }: IBottomBar) => {
-  const [dateI, setDateI] = useState<number>(0);
+const toDateKey = (value: string | Date): string => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toISOString().slice(0, 10);
+};
 
-  const availableSlots = experience?.bookingsData || [];
+const formatDatePill = (value: string | Date): string => {
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const BottomBar = ({ date, setDate, time, setTime, experience = null }: IBottomBar) => {
+  const availableSlots = (experience?.bookingsData || []).filter(
+    (slot) => Array.isArray(slot.timings) && slot.timings.length > 0
+  );
+
+  const selectedDateKey = date ? toDateKey(date) : "";
+  const selectedSlot = availableSlots.find(
+    (slot) => toDateKey(slot.date) === selectedDateKey
+  );
+
+  const todayMidnight = new Date();
+  todayMidnight.setHours(0, 0, 0, 0);
 
   return (
     <div className="flex flex-col gap-6 w-full">
       {/* Title & Description */}
       <div className="flex flex-col gap-3">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 text-xs font-semibold uppercase tracking-wider border border-amber-500/20">
-            Hosted Experience
+            {experience?.category ? `${experience.category} Experience` : "Hosted Experience"}
           </span>
           <span className="flex items-center gap-1 text-xs text-green-600 dark:text-green-400 font-medium">
             <CheckCircle className="w-3.5 h-3.5" />
@@ -95,7 +84,9 @@ const BottomBar = ({ date, setDate, time, setTime, experience = null }: IBottomB
         <div className="flex items-center gap-2.5 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/60 border border-gray-200/60 dark:border-gray-700/60">
           <Clock className="w-5 h-5 text-amber-500 flex-shrink-0" />
           <div className="flex flex-col">
-            <span className="text-xs font-bold text-gray-900 dark:text-gray-100">2 - 3 Hours</span>
+            <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
+              {experience?.duration || "2 - 3 Hours"}
+            </span>
             <span className="text-[11px] text-gray-500">Flexible pacing</span>
           </div>
         </div>
@@ -111,70 +102,62 @@ const BottomBar = ({ date, setDate, time, setTime, experience = null }: IBottomB
 
       {/* Date & Time Slot Selection */}
       <div className="flex flex-col gap-5 pt-2">
-        {/* Date Selection Section */}
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <h3 className="font-bold text-gray-950 dark:text-white flex items-center gap-2 text-base">
               <Calendar className="w-4 h-4 text-amber-500" />
               1. Select Date
             </h3>
-            <span className="text-xs text-gray-500">Available dates</span>
+            <span className="text-xs text-gray-500">
+              {availableSlots.length} open date{availableSlots.length !== 1 ? "s" : ""}
+            </span>
           </div>
 
           {availableSlots.length > 0 ? (
             <div className="flex gap-2.5 items-center flex-wrap">
-              {availableSlots.map((data, i: number) => {
-                const slotDate = new Date(data.date);
-                const isUpcoming =
-                  new Date(new Date().setHours(0, 0, 0, 0)).getTime() <= slotDate.getTime();
-
-                const formattedDisplay = `${slotDate.toLocaleString("en-US", {
-                  weekday: "short",
-                })}, ${slotDate.toLocaleString("en-US", { month: "short" })} ${slotDate.getDate()}`;
-
-                const compareVal = `${new Date(date).toLocaleString("en-US", {
-                  weekday: "short",
-                })}, ${new Date(date).toLocaleString("en-US", { month: "short" })} ${new Date(
-                  date
-                ).getDate()}`;
+              {availableSlots.map((slot, i) => {
+                const slotDate = new Date(slot.date);
+                const isUpcoming = todayMidnight.getTime() <= slotDate.getTime();
+                const formattedDisplay = formatDatePill(slotDate);
+                const selectedDisplay = selectedSlot ? formatDatePill(selectedSlot.date) : "";
 
                 if (isUpcoming) {
                   return (
                     <ToggleButton
-                      key={i}
+                      key={slot._id || i}
                       text={formattedDisplay}
                       onClick={() => {
-                        setDate(new Date(data.date));
-                        setDateI(i);
+                        setDate(new Date(slot.date).toISOString());
                         setTime("");
                       }}
-                      value={compareVal}
-                    />
-                  );
-                } else {
-                  return (
-                    <Button
-                      key={i}
-                      className="max-w-fit opacity-40 cursor-not-allowed"
-                      text={formattedDisplay}
-                      disabled={true}
-                      variant="outline"
-                      padding="px-3 py-1.5"
+                      value={selectedDisplay}
+                      subtext={`${slot.timings.length} slot${slot.timings.length > 1 ? "s" : ""}`}
                     />
                   );
                 }
+
+                return (
+                  <Button
+                    key={slot._id || i}
+                    className="max-w-fit opacity-40 cursor-not-allowed"
+                    text={formattedDisplay}
+                    disabled={true}
+                    variant="outline"
+                    padding="px-3 py-1.5"
+                  />
+                );
               })}
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 text-sm flex items-center gap-2">
-              <Info className="w-4 h-4 text-amber-500" />
-              No scheduled dates currently available. Please check back later.
+              <Info className="w-4 h-4 text-amber-500 flex-shrink-0" />
+              <span>All slots are currently booked or unscheduled. Check back soon!</span>
             </div>
           )}
         </div>
 
         {/* Time Selection Section */}
-        {availableSlots.length > 0 && availableSlots[dateI]?.timings && (
+        {availableSlots.length > 0 && (
           <div className="flex flex-col gap-3 pt-2">
             <div className="flex items-center justify-between">
               <h3 className="font-bold text-gray-950 dark:text-white flex items-center gap-2 text-base">
@@ -184,16 +167,22 @@ const BottomBar = ({ date, setDate, time, setTime, experience = null }: IBottomB
               <span className="text-xs text-gray-500">IST (GMT +5:30)</span>
             </div>
 
-            <div className="flex gap-2.5 items-center flex-wrap">
-              {availableSlots[dateI].timings.map((timeSlot) => (
-                <ToggleButton
-                  key={timeSlot}
-                  text={timeSlot}
-                  onClick={() => setTime(timeSlot)}
-                  value={time}
-                />
-              ))}
-            </div>
+            {selectedSlot ? (
+              <div className="flex gap-2.5 items-center flex-wrap">
+                {selectedSlot.timings.map((timeSlot) => (
+                  <ToggleButton
+                    key={timeSlot}
+                    text={timeSlot}
+                    onClick={() => setTime(timeSlot)}
+                    value={time}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800/50 border border-dashed border-gray-200 dark:border-gray-700 rounded-xl px-4 py-3">
+                Choose an available date above to view its open time slots.
+              </p>
+            )}
           </div>
         )}
       </div>

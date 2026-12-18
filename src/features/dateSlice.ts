@@ -1,24 +1,31 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 type IDate = {
-    value:Date
-}
+  value: string | null;
+};
 
-const initialState:IDate = {
-    value: new Date("2003"),
-}
+const initialState: IDate = {
+  value: null,
+};
 
 export const dateSlice = createSlice({
-  name: 'date',
+  name: "date",
   initialState,
   reducers: {
-    setDate:(state, actions:PayloadAction<Date>)=>{
-        state.value = actions.payload;
+    setDate: (state, action: PayloadAction<Date | string | null>) => {
+      if (!action.payload) {
+        state.value = null;
+      } else if (action.payload instanceof Date) {
+        state.value = Number.isNaN(action.payload.getTime())
+          ? null
+          : action.payload.toISOString();
+      } else {
+        state.value = action.payload;
+      }
     },
   },
-})
+});
 
-// Action creators are generated for each case reducer function
-export const { setDate } = dateSlice.actions
+export const { setDate } = dateSlice.actions;
 
-export default dateSlice.reducer
+export default dateSlice.reducer;

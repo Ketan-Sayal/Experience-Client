@@ -1,24 +1,23 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
 type SubTotal = {
-    value:number
-}
+  value: number;
+};
 
-const initialState:SubTotal = {
-    value: 1
-}
+const initialState: SubTotal = {
+  value: 0,
+};
 
 export const subTotalSlice = createSlice({
-  name: 'quantity',
+  name: "subTotal",
   initialState,
   reducers: {
-    setSubTotal:(state, actions:PayloadAction<number>)=>{
-        state.value = actions.payload;
+    setSubTotal: (state, action: PayloadAction<number>) => {
+      state.value = action.payload;
     },
   },
-})
+});
 
-// Action creators are generated for each case reducer function
-export const { setSubTotal } = subTotalSlice.actions
+export const { setSubTotal } = subTotalSlice.actions;
 
-export default subTotalSlice.reducer
+export default subTotalSlice.reducer;

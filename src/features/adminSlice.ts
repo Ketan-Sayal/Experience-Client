@@ -1,42 +1,40 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-interface IUser{
-        _id:string | null;
-        username:string | null;
-        email:string | null
+interface IAdmin {
+  _id: string | null;
+  username: string | null;
+  email: string | null;
 }
 
-interface AuthState {
-  value: IUser;
+interface AdminState {
+  value: IAdmin;
 }
 
-const initialState:AuthState = {
-    value: {
-        _id:null,
-        username:null,
-        email:null
-    }
-}
+const initialState: AdminState = {
+  value: {
+    _id: null,
+    username: null,
+    email: null,
+  },
+};
 
 export const adminSlice = createSlice({
-  name: 'auth',
+  name: "admin",
   initialState,
   reducers: {
-    adminLogin:(state, action:PayloadAction<IUser>)=>{
-        state.value = action.payload;
+    adminLogin: (state, action: PayloadAction<IAdmin>) => {
+      state.value = action.payload;
     },
-    
-    adminLogout:(state)=>{
-        state.value = {
-           _id:null,
-            username:null,
-            email:null
-        }
-    }
+    adminLogout: (state) => {
+      state.value = {
+        _id: null,
+        username: null,
+        email: null,
+      };
+    },
   },
-})
+});
 
-// Action creators are generated for each case reducer function
-export const { adminLogin, adminLogout } = adminSlice.actions
+export const { adminLogin, adminLogout } = adminSlice.actions;
 
-export default adminSlice.reducer
+export default adminSlice.reducer;

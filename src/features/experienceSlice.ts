@@ -1,59 +1,66 @@
-import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-interface IBookingSlot {
+export interface IBookingSlot {
   _id?: string;
-  date: Date; 
+  date: string | Date;
   timings: string[];
 }
 
-interface IBookedSlot {
+export interface IBookedSlot {
   _id?: string;
   date: string;
-  timings: string[];
-  user: string; 
+  timings: string;
+  user: string;
+  quantity?: number;
+  bookingRef?: string;
 }
 
-interface IOfferCode {
+export interface IOfferCode {
   _id?: string;
   code: string;
   offerPercent: number;
 }
 
-interface IExperience {
+export interface IExperience {
   _id: string;
-  adminId: string; 
+  adminId: string;
   title: string;
   description: string;
   place: string;
   price: number;
+  category?: string;
+  duration?: string;
+  maxGuests?: number;
   bookingsData: IBookingSlot[];
   offerCodesData: IOfferCode[];
   alreadyBooked: IBookedSlot[];
   pic: string;
+  gallery?: string[];
+  averageRating?: number;
+  reviewCount?: number;
   createdAt?: string;
   updatedAt?: string;
   __v?: number;
 }
 
-interface IIntialState{
-    value:IExperience | null
+interface IInitialState {
+  value: IExperience | null;
 }
 
-const initialState:IIntialState = {
-    value: null
-}
+const initialState: IInitialState = {
+  value: null,
+};
 
 export const experienceSlice = createSlice({
-  name: 'experince',
+  name: "experience",
   initialState,
   reducers: {
-    setExperience:(state, actions:PayloadAction<IExperience>)=>{
-        state.value = actions.payload;
+    setExperience: (state, action: PayloadAction<IExperience | null>) => {
+      state.value = action.payload;
     },
   },
-})
+});
 
-// Action creators are generated for each case reducer function
 export const { setExperience } = experienceSlice.actions;
 
 export default experienceSlice.reducer;
