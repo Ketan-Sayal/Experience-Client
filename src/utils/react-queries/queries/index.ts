@@ -341,8 +341,32 @@ const getSearchData = async (
   return res.data.data;
 };
 
-const getExperienceReviews = async ({ id }: { id: string }) => {
-  const res = await axios.get(`${config.backendUrl}/api/v1/experiences/${id}/reviews`);
+const getExperienceReviews = async ({
+  id,
+  rating,
+  verifiedOnly,
+  withCommentsOnly,
+  search,
+  sort,
+}: {
+  id: string;
+  rating?: number;
+  verifiedOnly?: boolean;
+  withCommentsOnly?: boolean;
+  search?: string;
+  sort?: "newest" | "oldest" | "highest" | "lowest";
+}) => {
+  const params = new URLSearchParams();
+  if (typeof rating === "number") params.set("rating", String(rating));
+  if (verifiedOnly) params.set("verifiedOnly", "true");
+  if (withCommentsOnly) params.set("withCommentsOnly", "true");
+  if (search && search.trim()) params.set("search", search.trim());
+  if (sort) params.set("sort", sort);
+
+  const qs = params.toString();
+  const res = await axios.get(
+    `${config.backendUrl}/api/v1/experiences/${id}/reviews${qs ? `?${qs}` : ""}`
+  );
   return res.data?.data;
 };
 

@@ -51,6 +51,9 @@ import {
   Ticket,
   Box,
   Camera,
+  Search,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 
 const RealModel3DViewer = lazy(() =>
@@ -95,6 +98,11 @@ const ExperiencePage = () => {
   const [visualMode, setVisualMode] = useState<"map" | "pass3d" | "model3d">("map");
   const [ratingInput, setRatingInput] = useState(5);
   const [commentInput, setCommentInput] = useState("");
+  const [reviewRatingFilter, setReviewRatingFilter] = useState<"all" | 5 | 4 | 3 | 2 | 1>("all");
+  const [reviewVerifiedOnly, setReviewVerifiedOnly] = useState(false);
+  const [reviewWithCommentsOnly, setReviewWithCommentsOnly] = useState(false);
+  const [reviewSearch, setReviewSearch] = useState("");
+  const [reviewSort, setReviewSort] = useState<"newest" | "oldest" | "highest" | "lowest">("newest");
 
   const exp = experienceData?.experience;
   const basePrice = Number(exp?.price) || 0;
@@ -118,6 +126,11 @@ const ExperiencePage = () => {
   useEffect(() => {
     setActiveImageIdx(0);
     setVisualMode("map");
+    setReviewRatingFilter("all");
+    setReviewVerifiedOnly(false);
+    setReviewWithCommentsOnly(false);
+    setReviewSearch("");
+    setReviewSort("newest");
     if (id && token && user._id) {
       recordView({ token, experienceId: id });
     }
@@ -202,6 +215,75 @@ const ExperiencePage = () => {
     return list;
   }, [locationMeta, filteredNearby, exp]);
 
+  const reviews: ReviewItem[] = useMemo(
+    () => (Array.isArray(reviewsData?.reviews) ? reviewsData.reviews : []),
+    [reviewsData]
+  );
+
+  const reviewFilterStats = useMemo(() => {
+    const byRating: Record<number, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+    let verifiedCount = 0;
+    let withCommentsCount = 0;
+    for (const rev of reviews) {
+      const bucket = Math.min(5, Math.max(1, Math.round(Number(rev.rating) || 5)));
+      byRating[bucket] = (byRating[bucket] || 0) + 1;
+      if (rev.verifiedBooking) verifiedCount += 1;
+      if (typeof rev.comment === "string" && rev.comment.trim().length > 0) withCommentsCount += 1;
+    }
+    return { byRating, verifiedCount, withCommentsCount };
+  }, [reviews]);
+
+  const filteredReviews = useMemo(() => {
+    const query = reviewSearch.trim().toLowerCase();
+    const filtered = reviews.filter((rev) => {
+      if (reviewRatingFilter !== "all" && Math.round(rev.rating) !== reviewRatingFilter) {
+        return false;
+      }
+      if (reviewVerifiedOnly && !rev.verifiedBooking) {
+        return false;
+      }
+      if (reviewWithCommentsOnly && !(rev.comment && rev.comment.trim().length > 0)) {
+        return false;
+      }
+      if (query) {
+        const text = `${rev.comment || ""} ${rev.user?.username || "guest"}`.toLowerCase();
+        if (!text.includes(query)) return false;
+      }
+      return true;
+    });
+
+    return [...filtered].sort((a, b) => {
+      const tA = new Date(a.createdAt).getTime();
+      const tB = new Date(b.createdAt).getTime();
+      if (reviewSort === "oldest") return tA - tB;
+      if (reviewSort === "highest") return b.rating - a.rating || tB - tA;
+      if (reviewSort === "lowest") return a.rating - b.rating || tB - tA;
+      return tB - tA;
+    });
+  }, [
+    reviews,
+    reviewRatingFilter,
+    reviewVerifiedOnly,
+    reviewWithCommentsOnly,
+    reviewSearch,
+    reviewSort,
+  ]);
+
+  const hasActiveReviewFilters =
+    reviewRatingFilter !== "all" ||
+    reviewVerifiedOnly ||
+    reviewWithCommentsOnly ||
+    reviewSearch.trim().length > 0 ||
+    reviewSort !== "newest";
+
+  const clearReviewFilters = () => {
+    setReviewRatingFilter("all");
+    setReviewVerifiedOnly(false);
+    setReviewWithCommentsOnly(false);
+    setReviewSearch("");
+    setReviewSort("newest");
+  };
+
   if (isLoading) {
     return <ExperiencePageSkeleton />;
   }
@@ -228,7 +310,6 @@ const ExperiencePage = () => {
 
   const activeMedia = mediaItems[activeImageIdx] || mediaItems[0];
   const hasRealModel3d = Boolean(enrichment?.model3d?.available && enrichment.model3d.url);
-  const reviews: ReviewItem[] = reviewsData?.reviews || [];
   const averageRating: number = reviewsData?.averageRating ?? exp.averageRating ?? 0;
   const reviewCount: number = reviewsData?.reviewCount ?? exp.reviewCount ?? 0;
   const relatedExperiences = relatedData?.experiences || [];
@@ -805,41 +886,185 @@ const ExperiencePage = () => {
               </form>
 
               {reviews.length > 0 && (
-                <div className="flex flex-col gap-3">
-                  {reviews.map((rev) => (
-                    <div
-                      key={rev._id}
-                      className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 flex flex-col gap-2"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs flex items-center justify-center uppercase">
-                            {rev.user?.username?.charAt(0) || "G"}
-                          </div>
-                          <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
-                            {rev.user?.username || "Guest"}
-                          </span>
-                          {rev.verifiedBooking && (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold">
-                              Verified Guest
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
-                          <Star className="w-3.5 h-3.5 fill-amber-500" />
-                          <span>{rev.rating}</span>
-                        </div>
+                <div className="flex flex-col gap-4">
+                  {/* Comments & Ratings Filter Bar */}
+                  <div className="p-3.5 rounded-2xl bg-gray-50/80 dark:bg-gray-800/40 border border-gray-200/70 dark:border-gray-800 flex flex-col gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                      <div className="relative flex-1">
+                        <Search className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <input
+                          type="text"
+                          value={reviewSearch}
+                          onChange={(e) => setReviewSearch(e.target.value)}
+                          placeholder="Search comments or traveler name..."
+                          aria-label="Search comments"
+                          className="w-full pl-8 pr-8 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                        />
+                        {reviewSearch && (
+                          <button
+                            type="button"
+                            onClick={() => setReviewSearch("")}
+                            aria-label="Clear comment search"
+                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
-                      {rev.comment && (
-                        <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
-                          {rev.comment}
-                        </p>
-                      )}
-                      <span className="text-[10px] text-gray-400">
-                        {new Date(rev.createdAt).toLocaleDateString()}
-                      </span>
+
+                      <div className="flex items-center gap-2">
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
+                        <select
+                          value={reviewSort}
+                          onChange={(e) =>
+                            setReviewSort(
+                              e.target.value as "newest" | "oldest" | "highest" | "lowest"
+                            )
+                          }
+                          aria-label="Sort comments"
+                          className="px-3 py-2 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-200 focus:outline-none focus:ring-2 focus:ring-amber-500/40 focus:border-amber-500"
+                        >
+                          <option value="newest">Newest First</option>
+                          <option value="oldest">Oldest First</option>
+                          <option value="highest">Highest Rated</option>
+                          <option value="lowest">Lowest Rated</option>
+                        </select>
+                      </div>
                     </div>
-                  ))}
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setReviewRatingFilter("all");
+                          setReviewVerifiedOnly(false);
+                          setReviewWithCommentsOnly(false);
+                        }}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                          reviewRatingFilter === "all" &&
+                          !reviewVerifiedOnly &&
+                          !reviewWithCommentsOnly
+                            ? "bg-amber-500 text-slate-950"
+                            : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-amber-400"
+                        }`}
+                      >
+                        All ({reviews.length})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setReviewVerifiedOnly((prev) => !prev)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                          reviewVerifiedOnly
+                            ? "bg-emerald-500 text-white"
+                            : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-emerald-400"
+                        }`}
+                      >
+                        Verified Guests ({reviewFilterStats.verifiedCount})
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setReviewWithCommentsOnly((prev) => !prev)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                          reviewWithCommentsOnly
+                            ? "bg-amber-500 text-slate-950"
+                            : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-amber-400"
+                        }`}
+                      >
+                        With Comments ({reviewFilterStats.withCommentsCount})
+                      </button>
+
+                      {([5, 4, 3, 2, 1] as const).map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() =>
+                            setReviewRatingFilter((prev) => (prev === star ? "all" : star))
+                          }
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                            reviewRatingFilter === star
+                              ? "bg-amber-500 text-slate-950"
+                              : "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:border-amber-400"
+                          }`}
+                        >
+                          <span>{star} ★</span>
+                          <span className="opacity-75">
+                            ({reviewFilterStats.byRating[star] || 0})
+                          </span>
+                        </button>
+                      ))}
+
+                      {hasActiveReviewFilters && (
+                        <button
+                          type="button"
+                          onClick={clearReviewFilters}
+                          className="ml-auto text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline px-1.5 py-1"
+                        >
+                          Clear Filters
+                        </button>
+                      )}
+                    </div>
+
+                    {hasActiveReviewFilters && (
+                      <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                        Showing {filteredReviews.length} of {reviews.length} review
+                        {reviews.length === 1 ? "" : "s"}
+                      </p>
+                    )}
+                  </div>
+
+                  {filteredReviews.length > 0 ? (
+                    <div className="flex flex-col gap-3">
+                      {filteredReviews.map((rev) => (
+                        <div
+                          key={rev._id}
+                          className="p-4 rounded-2xl border border-gray-100 dark:border-gray-800 flex flex-col gap-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-bold text-xs flex items-center justify-center uppercase">
+                                {rev.user?.username?.charAt(0) || "G"}
+                              </div>
+                              <span className="text-xs sm:text-sm font-bold text-gray-900 dark:text-white">
+                                {rev.user?.username || "Guest"}
+                              </span>
+                              {rev.verifiedBooking && (
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-semibold">
+                                  Verified Guest
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex items-center gap-1 text-xs font-bold text-amber-500">
+                              <Star className="w-3.5 h-3.5 fill-amber-500" />
+                              <span>{rev.rating}</span>
+                            </div>
+                          </div>
+                          {rev.comment && (
+                            <p className="text-xs sm:text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                              {rev.comment}
+                            </p>
+                          )}
+                          <span className="text-[10px] text-gray-400">
+                            {new Date(rev.createdAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="p-6 rounded-2xl border border-dashed border-gray-200 dark:border-gray-800 text-center flex flex-col items-center gap-2">
+                      <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+                        No reviews match the selected filter criteria.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={clearReviewFilters}
+                        className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
+                      >
+                        Reset Filters
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
